@@ -142,13 +142,14 @@ const SCRIPT = `(() => {
     for (let d = el; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true;
     return el;
   };
-  const fromHash = () => { const el = openTo(decodeURIComponent(location.hash.slice(1))); if (el) el.scrollIntoView(); };
+  const decode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+  const fromHash = () => { const el = openTo(decode(location.hash.slice(1))); if (el) el.scrollIntoView(); };
   window.addEventListener('hashchange', fromHash);
   fromHash();
   const press = (btn) => all('button', btn.parentElement).forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href^="#"]');
-    if (link) openTo(decodeURIComponent(link.getAttribute('href').slice(1)));
+    if (link) openTo(decode(link.getAttribute('href').slice(1)));
     const btn = event.target.closest('button[data-act]');
     if (!btn) return;
     const act = btn.dataset.act;

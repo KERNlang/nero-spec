@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseSpec } from './spec-view-parse.mjs';
 
 const USAGE = 'Usage: node spec-view.mjs <spec.md> [--out <file>] [--json] [--summary <file>]';
@@ -38,6 +39,7 @@ function parseArgs(argv) {
 
 const isFile = (p) => existsSync(p) && statSync(p).isFile();
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory();
+const isLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } };
 
 export function readSummary(path, specSha256) {
   if (!path || !isFile(path)) {
@@ -59,23 +61,49 @@ export function readSummary(path, specSha256) {
   return { present: true, stale: recordedSha256 !== specSha256, recordedSha256, ...meta, markdown: body.join('\n').trim() };
 }
 
-const opts = parseArgs(process.argv.slice(2));
-const specPath = resolve(opts.spec);
-if (!isFile(specPath)) fail(`spec not found: ${opts.spec}`);
-const specDir = dirname(specPath);
-if (opts.summary && !isFile(resolve(opts.summary))) fail(`summary not found: ${opts.summary}`);
-const outPath = resolve(opts.out ?? join(specDir, 'spec.html'));
-if (!opts.json && !isDir(dirname(outPath))) fail(`output directory does not exist: ${dirname(outPath)}`);
-
-const bytes = readFileSync(specPath);
-const specSha256 = createHash('sha256').update(bytes).digest('hex');
-const summary = readSummary(opts.summary ? resolve(opts.summary) : join(specDir, 'view-summary.md'), specSha256);
-const model = { ...parseSpec(bytes.toString('utf8')), source: basename(specPath), specSha256, summary };
-
-if (opts.json) {
-  process.stdout.write(`${JSON.stringify(model, null, 2)}\n`);
-} else {
-  const { render } = await import('./spec-view-render.mjs');
-  writeFileSync(outPath, render(model));
-  console.log(outPath);
+function writeAtomic(outPath, html) {
+  const tmp = join(dirname(outPath), `.${basename(outPath)}.spec-view-${process.pid}.tmp`);
+  try {
+    writeFileSync(tmp, html, { flag: 'wx' });
+    renameSync(tmp, outPath);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const specPath = resolve(opts.spec);
+  if (!isFile(specPath)) fail(`spec not found: ${opts.spec}`);
+  const specDir = dirname(specPath);
+  if (opts.summary && !isFile(resolve(opts.summary))) fail(`summary not found: ${opts.summary}`);
+  const outPath = resolve(opts.out ?? join(specDir, 'spec.html'));
+  if (!opts.json) {
+    if (!isDir(dirname(outPath))) fail(`output directory does not exist: ${dirname(outPath)}`);
+    if (isLink(outPath)) fail(`refusing to write through a symlink: ${outPath}`);
+    if (existsSync(outPath) && (!isFile(outPath) || realpathSync(outPath) === realpathSync(specPath))) {
+      fail(`refusing to overwrite ${outPath}: it is the spec or not a regular file`);
+    }
+  }
+
+  const bytes = readFileSync(specPath);
+  const specSha256 = createHash('sha256').update(bytes).digest('hex');
+  let summaryPath = opts.summary ? resolve(opts.summary) : join(specDir, 'view-summary.md');
+  if (!opts.summary && isLink(summaryPath)) {
+    console.error(`spec-view: ignoring symlinked ${summaryPath}; pass it with --summary to use it`);
+    summaryPath = null;
+  }
+  const summary = readSummary(summaryPath, specSha256);
+  const model = { ...parseSpec(bytes.toString('utf8')), source: basename(specPath), specSha256, summary };
+
+  if (opts.json) {
+    process.stdout.write(`${JSON.stringify(model, null, 2)}\n`);
+  } else {
+    const { render } = await import('./spec-view-render.mjs');
+    writeAtomic(outPath, render(model));
+    console.log(outPath);
+  }
+}
+
+const invoked = process.argv[1] ? pathToFileURL(realpathSync(resolve(process.argv[1]))).href : '';
+if (import.meta.url === invoked) await main();

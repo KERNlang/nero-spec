@@ -22,6 +22,17 @@ export function fenceCloses(line, fence) {
   return Boolean(m && m[1][0] === fence.char && m[1].length >= fence.len);
 }
 
+export function codeSpanClose(s, from, run) {
+  let j = s.indexOf('`', from);
+  while (j !== -1) {
+    let k = j;
+    while (s[k] === '`') k += 1;
+    if (k - j === run) return j;
+    j = s.indexOf('`', k);
+  }
+  return -1;
+}
+
 export function splitTableRow(line) {
   let s = line.trim();
   if (s.startsWith('|')) s = s.slice(1);
@@ -111,8 +122,7 @@ export function renderInline(raw) {
     let run = 1;
     while (s[i + run] === '`') run += 1;
     const ticks = '`'.repeat(run);
-    let close = s.indexOf(ticks, i + run);
-    while (close !== -1 && s[close + run] === '`') close = s.indexOf(ticks, close + run + 1);
+    const close = codeSpanClose(s, i + run, run);
     if (close === -1) {
       text += ticks;
       i += run;

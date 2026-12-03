@@ -1,4 +1,4 @@
-import { fenceOpen, fenceCloses, isTableStart, readTable } from './spec-view-md.mjs';
+import { codeSpanClose, fenceOpen, fenceCloses, isTableStart, readTable } from './spec-view-md.mjs';
 
 /**
  * Line numbers are 1-based; sectionId is null for text before the first heading.
@@ -30,7 +30,7 @@ import { fenceOpen, fenceCloses, isTableStart, readTable } from './spec-view-md.
  *   acs: AcceptanceCriterion[],
  *   changes: Change[],
  *   tables: {corrections: Table[], criteriaTests: Table[], refine: Table[], exceptions: Table[]},
- *     exceptions also holds top-level list items of an Exceptions section as one-column tables.
+ *     exceptions also holds each top-level list item of an Exceptions section as its own one-column table.
  *   openQuestions: OpenQuestion[],
  *   refine: {sectionIds: string[], severity: {BLOCKER: number, HIGH: number, MEDIUM: number, LOW: number},
  *     findings: RefineFinding[]},
@@ -47,12 +47,13 @@ const HEADER_KEYS = { status: 'status', date: 'date', confidence: 'confidence', 
 const HEADER_LINE = /^\s*(?:[-*]\s+)?\*{0,2}(Status|Date|Confidence|Depth|Verified at|Issue|Ticket)\s*(?::\s*\*{0,2}|\*{2}\s*:)\s*(.*)$/i;
 const ANY_KEY_LINE = /^\s*(?:\*\*|[A-Z][\w ]{0,30}:)/;
 const TAG_RE = /\b(VERIFIED|ASSUMED|OPEN)\b/g;
+const REFINE_SUMMARY = /^\s*(?:[-*+]\s+)?\**\s*Pass\b\s*\**\s*:|\b0\s+(?:BLOCKER|HIGH|MEDIUM|LOW)\b/i;
 const SEVERITY_RE = /\b(BLOCKER|HIGH|MEDIUM|LOW)\b/g;
 const CATEGORY = {
   corrections: /corrections/i,
   criteriaTests: /criteria\s*↔\s*tests|criteria.*tests/i,
   refine: /refine/i,
-  openQuestions: /open questions|decision/i,
+  openQuestions: /open questions|open decisions|decision points/i,
   exceptions: /exceptions/i,
 };
 
@@ -68,8 +69,7 @@ export function stripInlineCode(s) {
     let run = 1;
     while (s[i + run] === '`') run += 1;
     const ticks = '`'.repeat(run);
-    let close = s.indexOf(ticks, i + run);
-    while (close !== -1 && s[close + run] === '`') close = s.indexOf(ticks, close + run + 1);
+    const close = codeSpanClose(s, i + run, run);
     if (close === -1) {
       out += ticks;
       i += run;
@@ -245,7 +245,8 @@ export function parseSpec(text) {
 
     const ch = CHANGE_LINE.exec(line);
     if (ch) {
-      const paths = [...ch[2].matchAll(/`([^`]+)`/g)].map((m) => splitPath(m[1]));
+      const pathPart = ch[2].split(/\s[—–]\s/)[0];
+      const paths = [...pathPart.matchAll(/`([^`]+)`/g)].map((m) => splitPath(m[1]));
       changes.push({ kind: ch[1], line: i + 1, sectionId, text: ch[2].trim(), paths });
     }
 
@@ -278,16 +279,11 @@ export function parseSpec(text) {
       const li = LIST_ITEM.exec(line);
       if (li && li[1].length === 0) {
         const text = [li[3], ...continuation(lines, inFence, i, lines.length)].join(' ').trim();
-        const last = tables.exceptions[tables.exceptions.length - 1];
-        if (last && last.sectionId === sectionId && last.headers.length === 1 && last.headers[0] === 'Exception') {
-          last.rows.push([text]);
-        } else {
-          tables.exceptions.push({ sectionId, line: i + 1, headers: ['Exception'], rows: [[text]] });
-        }
+        tables.exceptions.push({ sectionId, line: i + 1, headers: ['Exception'], rows: [[text]] });
       }
     }
 
-    if (sec && refine.sectionIds.includes(sec.id)) {
+    if (sec && refine.sectionIds.includes(sec.id) && !REFINE_SUMMARY.test(bare)) {
       const sev = countMatches(SEVERITY_RE, bare);
       for (const [k, n] of Object.entries(sev)) refine.severity[k] += n;
       const first = /\b(BLOCKER|HIGH|MEDIUM|LOW)\b/.exec(bare);

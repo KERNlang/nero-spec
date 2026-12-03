@@ -146,6 +146,10 @@ expect "corrections table captured" "$tpl" 'm.tables.corrections[0].rows.length'
 expect "refine severities counted" "$tpl" 'm.refine.severity' '{"BLOCKER":0,"HIGH":2,"MEDIUM":1,"LOW":1}'
 expect "open questions tagged" "$tpl" 'm.openQuestions.map(q => q.tag).join(",")' 'OPEN,ASSUMED,,'
 expect "exceptions table captured" "$tpl" 'm.tables.exceptions[0].rows.length' '2'
+expect "list exceptions keep their own line numbers" "$tpl" 'm.tables.exceptions.slice(1).map(t => t.line + ":" + t.rows.length).join(",")' '63:1,64:1'
+expect "refine pass line and zero counts are not findings" "$tpl" 'm.refine.findings.map(f => f.line).join(",")' '76,77,78,79'
+expect "Design Decisions is not an open-questions section" "$tpl" 'm.openQuestions.some(q => /streaming writer/.test(q.text))' 'false'
+expect "AC-6 bold list ADDED keeps only paths before the description" "$tpl" 'm.changes[4].kind + " " + m.changes[4].paths.map(p => p.path).join(",")' 'ADDED src/export/stream.ts'
 expect "done-when line" "$tpl" 'm.doneWhen' '`npm test` passes; AC-1..AC-3 each PASS with named test.'
 
 node "$script" "$fx/hostile.md" --summary "$fx/hostile-summary.md" --out "$work/hostile.html" >/dev/null 2>&1 || bad "AC-7 hostile render failed"
@@ -164,7 +168,16 @@ done
 for unwanted in "download a CSV" "queue is" "UTF-8 with BOM" "semicolon" "Queue state was" "quoted note" "papaparse" "route had no auth" "MEDIUM" "AC-1"; do
   case "$decide" in *"$unwanted"*) bad "Decide now must not contain: $unwanted" ;; esac
 done
-[ "$(printf '%s' "$decide" | grep -o '<li>' | wc -l | tr -d ' ')" = 5 ] || bad "Decide now should list exactly 5 items"
+[ "$(printf '%s' "$decide" | grep -o '<li>' | wc -l | tr -d ' ')" = 6 ] || bad "Decide now should list exactly 6 items"
+case "$decide" in *"Skipping e2e"*) ;; *) bad "Decide now is missing the open list exception" ;; esac
+for unwanted in "Pass: yes" "0 BLOCKER" "stream adapter" "streaming writer"; do
+  case "$decide" in *"$unwanted"*) bad "Decide now must not contain: $unwanted" ;; esac
+done
+printf '# Q\n\n## Background\nText.\n\n## Open Questions\n1. Should we ship on Friday?\n' > "$work/q.md"
+node "$script" "$work/q.md" --out "$work/q.html" >/dev/null 2>&1
+qsec="$(tr '\n' ' ' < "$work/q.html" | grep -oE '<details class="sec" id="s-open-questions"[^>]*>')"
+case "$qsec" in *' open>') ;; *) bad "section with an untagged open question is not expanded by default" ;; esac
+case "$(block "$work/template.html" sv-changes)" in *"wraps <code>createWriteStream</code> for big lists"*) ;; *) bad "AC-6 change description loses its backticked identifier" ;; esac
 grep -q 'No explicit action items found.' "$work/empty.html" || bad "Decide now empty state missing"
 grep -q 'No AI summary. Run /spec view to have the agent write view-summary.md.' "$work/template.html" || bad "AC-8 MISSING notice absent"
 grep -q 'AI summary: MISSING' "$work/template.html" || bad "AC-8 MISSING chip absent"
@@ -219,6 +232,43 @@ node "$script" "$big" --out "$work/big.html" >/dev/null 2>&1 || bad "AC-10 5k-li
 ms=$(( $(node -e 'process.stdout.write(String(Date.now()))') - start ))
 [ "$ms" -lt 2000 ] || bad "AC-10 5k-line render took ${ms}ms"
 [ "$(wc -l < "$big" | tr -d ' ')" = 5000 ] || bad "AC-10 generated spec is not 5000 lines"
+
+safe="$work/safe"; mkdir -p "$safe"
+cp "$fx/template.md" "$safe/spec.md"
+printf 'victim\n' > "$work/victim.txt"
+ln -s "$work/victim.txt" "$safe/spec.html"
+node "$script" "$safe/spec.md" >/dev/null 2>&1; code=$?
+[ "$code" -eq 2 ] || bad "symlinked spec.html should exit 2, got $code"
+[ "$(cat "$work/victim.txt")" = victim ] || bad "symlinked spec.html target was overwritten"
+cp "$fx/template.md" "$work/self.md"
+node "$script" "$work/self.md" --out "$work/self.md" >/dev/null 2>&1; code=$?
+[ "$code" -eq 2 ] || bad "--out equal to the spec should exit 2, got $code"
+cmp -s "$work/self.md" "$fx/template.md" || bad "--out equal to the spec overwrote the spec"
+node "$script" "$fx/template.md" --out "$work/atomic.html" >/dev/null 2>&1
+[ -z "$(find "$work" -maxdepth 1 -name '.*spec-view*' -print)" ] || bad "temp output file left behind"
+
+rm -f "$safe/spec.html"
+printf 'TOP-SECRET-TOKEN\n' > "$work/secret.txt"
+ln -s "$work/secret.txt" "$safe/view-summary.md"
+expect "symlinked implicit sidecar is ignored" "$(node "$script" "$safe/spec.md" --json 2>/dev/null)" 'm.summary.present' 'false'
+node "$script" "$safe/spec.md" >/dev/null 2>&1
+grep -q 'TOP-SECRET-TOKEN' "$safe/spec.html" && bad "symlinked implicit sidecar content leaked into the page"
+expect "explicit --summary may be a symlink" "$(node "$script" "$safe/spec.md" --summary "$safe/view-summary.md" --json)" 'm.summary.present' 'true'
+
+node -e '
+  const html = require("fs").readFileSync(process.argv[1], "utf8");
+  const code = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+  const el = { hidden: true, setAttribute() {}, dataset: {} };
+  const document = { querySelectorAll: () => [el], getElementById: () => null, addEventListener() {}, querySelector: () => null };
+  const window = { addEventListener() {} };
+  const location = { hash: "#%E0%A4%A" };
+  try { new Function("document", "window", "location", code)(document, window, location); }
+  catch (e) { console.log(String(e)); process.exit(1); }
+' "$work/template.html" || bad "page script throws on a malformed URL hash"
+
+SV="$script" node -e 'import(process.env.SV).then((m) => { if (typeof m.readSummary !== "function") process.exit(1); })' </dev/null >/dev/null 2>&1 \
+  || bad "importing spec-view.mjs runs the CLI instead of exposing readSummary"
+expect "code span closes only on an equal-length run" "$(printf '# T\n\nx ``a OPEN `````b\n' > "$work/ticks.md"; node "$script" "$work/ticks.md" --json)" 'm.tags.open' '1'
 
 [ "$fail" -eq 0 ] && echo "PASS test-spec-view"
 exit "$fail"

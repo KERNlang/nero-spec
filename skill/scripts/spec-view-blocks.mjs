@@ -38,6 +38,13 @@ export function tagPills(t, { compact = false, hideZero = false } = {}) {
     .join(' ');
 }
 
+export function questionIsOpen(q) {
+  const plain = q.text.replace(/[*_`]/g, '').trim();
+  const lead = plain.replace(/^[\w.-]{1,8}\s*[·:.)-]\s*/, '');
+  if (/^(decided|none)\b/i.test(plain) || /^(decided|none)\b/i.test(lead)) return false;
+  return q.tag === 'OPEN' || (q.tag === null && !isResolved(q.text));
+}
+
 export function buildIndex(model) {
   const byId = new Map(model.sections.map((s) => [s.id, s]));
   const count = (items, key = (x) => x.sectionId) => {
@@ -58,6 +65,7 @@ export function buildIndex(model) {
     ...unresolved.map((f) => f.sectionId),
     ...model.tables.exceptions.map((t) => t.sectionId),
     ...model.acs.filter((a) => !a.checked).map((a) => a.sectionId),
+    ...model.openQuestions.filter(questionIsOpen).map((q) => q.sectionId),
   ]);
   return {
     byId,
@@ -86,9 +94,7 @@ export function decideItems(model, index) {
     return false;
   };
   for (const q of model.openQuestions) {
-    const lead = q.text.replace(/[*_`]/g, '').replace(/^\s*[\w.-]{1,8}\s*[·:.)-]\s*/, '').trim();
-    if (/^(decided|none)\b/i.test(q.text.replace(/[*_`]/g, '').trim()) || /^(decided|none)\b/i.test(lead)) continue;
-    if (q.tag !== 'OPEN' && (q.tag !== null || isResolved(q.text))) continue;
+    if (!questionIsOpen(q)) continue;
     items.push({ kind: 'Open question', cls: 'k-q', html: inline(q.text), sectionId: q.sectionId, line: q.line });
   }
   const inQuestion = (line) => model.openQuestions.some((q) => line >= q.line && line <= q.endLine);
@@ -101,9 +107,9 @@ export function decideItems(model, index) {
   }
   for (const t of model.tables.exceptions) {
     const single = t.headers.length === 1 && t.headers[0] === 'Exception';
-    const statusCol = single ? 0 : t.headers.findIndex((h) => /status|revisit/i.test(h));
+    const statusCols = single ? [0] : t.headers.map((h, k) => (/status|revisit|confirmed/i.test(h) ? k : -1)).filter((k) => k >= 0);
     t.rows.forEach((row, r) => {
-      if (statusCol >= 0 && isResolved(row[statusCol] ?? '')) return;
+      if (statusCols.some((k) => isResolved(row[k] ?? ''))) return;
       const html = single ? inline(row[0] ?? '') : row.map((cell, k) =>
         `<span class="cell"><span class="cell-h">${esc(t.headers[k] ?? '')}:</span> ${inline(cell)}</span>`).join(' ');
       items.push({ kind: 'Exception', cls: 'k-e', html, sectionId: t.sectionId, line: t.line + (single ? 0 : 2 + r) });
@@ -204,7 +210,8 @@ export function changesBlock(model, index) {
   }
   const repos = new Map();
   for (const c of model.changes) {
-    const desc = c.text.replace(/^.*`/, '').replace(/^\s*[—–:-]\s*/, '').trim();
+    const sep = c.text.search(/\s[—–]\s/);
+    const desc = (sep >= 0 ? c.text.slice(sep) : c.text.replace(/^.*`/, '')).replace(/^\s*[—–:-]\s*/, '').trim();
     const paths = c.paths.length ? c.paths : [{ repo: null, path: '', dir: '(no path given)' }];
     for (const p of paths) {
       const repo = p.repo ?? '(this repo)';
@@ -249,7 +256,7 @@ export function explorerBlock(model, index) {
 ${g.children.map((c) => sec(c, 'h3')).join('\n')}</div></details>`;
   }).join('\n');
   return `<section id="sv-spec" class="block"><h2>Full spec</h2>
-<p class="hint">The complete spec text. Sections with OPEN items, unresolved findings, exceptions or unchecked criteria start open.</p>
+<p class="hint">The complete spec text. Sections with OPEN items, open questions, unresolved findings, exceptions or unchecked criteria start open.</p>
 <div class="tools" hidden data-js><button type="button" data-act="expand">Expand all</button> <button type="button" data-act="collapse">Collapse all</button></div>
 <details class="rail-narrow"><summary>Outline (${plural(model.sections.length, 'section')})</summary>${rail}</details>
 <div class="explorer"><nav class="rail-wide" aria-label="Spec outline">${rail}</nav>
