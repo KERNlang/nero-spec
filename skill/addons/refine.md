@@ -78,6 +78,8 @@ Input: the spec (with step d answers already folded in) + open findings only, ne
 | Policy `critic: agon` | an agon row above is required; effective agon off → stop and report, never fall back silently |
 | Effective agon off, or restricted without engines | fresh-context subagent (or a new session, never the writing one) with steps b–d as its checklist; say it is same-model |
 
+**Exceptions** (core step 4): the critic challenges every `## Exceptions` row (is the break needed, was the simpler alternative really worse, is the mitigation real, is it `Confirmed:`) and names every core, preset-constitution or repo rule the spec breaks without a row. An unrecorded break is HIGH; a row that excepts a policy constitution rule is HIGH too (comply or stop), never an accepted row.
+
 Rules of record decide the exact flags. Each critique finding is verified against the code before it changes the spec. Rejecting a finding needs evidence that disproves it: a code citation that covers every construction path, or command output; a requirement, UX or external-system finding needs the owner's decision instead. Without that evidence a code finding becomes a Tricky input with a named test — test it, don't argue it.
 
 ### f. Decision push

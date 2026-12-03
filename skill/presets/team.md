@@ -1,6 +1,6 @@
 ---
 name: team
-addons: tier-1-surgical, tier-2-behavioral, refine, drift-guard, contract-discovery, criteria-test-map, success-metrics, issue-link, agon-oracle
+addons: tier-1-surgical, tier-2-behavioral, refine, drift-guard, contract-discovery, criteria-test-map, success-metrics, issue-link, agon-oracle, agon-tasks, spec-view
 agon: full
 specs.path: .claude/specs/{slug}/spec.md
 branch.pattern: {type}/{slug}
@@ -33,7 +33,7 @@ Work with collaborators: shared repos, public APIs with downstream consumers, PR
 
 - Rules of record: machine `rules` file (core.md defaults when unset).
 - Effective agon on → challenge and review through Agon on the live roster; off → core.md fallback, and name the human PR reviewer.
-- Feeds `agon goal` / `conquer` → `agon-oracle` (+ machine `oracle_rules`).
+- Feeds `agon goal` / `conquer` → `agon-oracle` (+ machine `oracle_rules`), `agon-tasks` sidecar.
 - **Repos with an org commit-signature rule:** signature exactly as the rules of record prescribe. No rules file → ask before adding any signature or AI trailer.
 - Commits granular, never amend without asking, native `git` only; feature branch + PR, never push main/master without explicit confirmation.
 

@@ -20,7 +20,7 @@ skill/
                     success-metrics, user-stories, criteria-test-map,
                     agon-oracle, jira-ticket, issue-link, drift-guard, e2e-sweep, visual-grid,
                     ticket-interpretation, changed-things, completion-conditions,
-                    contested-decision-scan (experimental)
+                    agon-tasks, spec-view, contested-decision-scan (experimental)
   scripts/
     spec-check.sh       advisory spec health scan (drift, citations, status, pointers, repeated fixes)
     spec-check-lib.sh   parsing helpers sourced by spec-check.sh
@@ -40,6 +40,15 @@ skill/
     test-e2e-matrix.sh  fixture tests for e2e-matrix.sh
     shotgrid.mjs        4-shot visual grid (desktop/mobile × light/dark) for visual-grid
     test-shotgrid.sh    argument tests for shotgrid.mjs (no browser)
+    spec-view.mjs       spec.md → offline spec.html for spec-view (CLI: args, hash, sidecar, write)
+    spec-view-parse.mjs     tolerant spec extraction (outline, header, ACs, claim tags, Changes, decide-now)
+    spec-view-render.mjs    page shell: escaping, inline CSS, CSP, collapse/filter script
+    spec-view-blocks.mjs    page sections rendered by spec-view-render.mjs
+    spec-view-md.mjs        safe markdown subset (no raw HTML)
+    test-spec-view.sh   fixture tests for spec-view (fixtures/spec-view/); skips without Node
+    tasks-check.mjs     validates an agon-tasks tasks.md against its spec (AC coverage, Changes, after:, [P])
+    test-tasks-check.sh fixture tests for tasks-check.mjs (fixtures/tasks-check/); skips without Node
+    test-addon-index.sh addon files vs SKILL.md and REFERENCE.md tables vs preset addons: lists
     test-spec-check-nogit.sh  non-git target, dir-hash, OPEN-CAP, REFINE-STEPS fixtures
     test-spec-check-stacks.sh  stack fixtures sourced by test-spec-check.sh
     test-spec-check-policy.sh  company policy fixtures
@@ -52,10 +61,10 @@ skill/
 
 | Preset | Default addons | agon | specs.path |
 |---|---|---|---|
-| personal | depth-light, refine, drift-guard, criteria-test-map (goal/conquer + forced triggers), agon-oracle | full | `.claude/specs/{slug}/spec.md` |
-| team | tier-1, tier-2, refine, drift-guard, contract-discovery, criteria-test-map, success-metrics (tier 2), issue-link, agon-oracle | full | `.claude/specs/{slug}/spec.md` |
-| enterprise | jira-ticket, tier-1..4, refine, drift-guard, contract-discovery, success-metrics, criteria-test-map, user-stories (tier 4), e2e-sweep (release) | ask (= off until answered) | `.agents/specs/{TICKET}-{slug}/spec.md` |
-| operator-reviewed | depth-light, refine, drift-guard, criteria-test-map, visual-grid, ticket-interpretation, changed-things, completion-conditions | ask (= off until granted) | `.claude/specs/{slug}/spec.md` |
+| personal | depth-light, refine, drift-guard, criteria-test-map (goal/conquer + forced triggers), agon-oracle, agon-tasks, spec-view | full | `.claude/specs/{slug}/spec.md` |
+| team | tier-1, tier-2, refine, drift-guard, contract-discovery, criteria-test-map, success-metrics (tier 2), issue-link, agon-oracle, agon-tasks, spec-view | full | `.claude/specs/{slug}/spec.md` |
+| enterprise | jira-ticket, tier-1..4, refine, drift-guard, contract-discovery, success-metrics, criteria-test-map, user-stories (tier 4), e2e-sweep (release), spec-view | ask (= off until answered) | `.agents/specs/{TICKET}-{slug}/spec.md` |
+| operator-reviewed | depth-light, refine, drift-guard, criteria-test-map, visual-grid, ticket-interpretation, changed-things, completion-conditions, spec-view | ask (= off until granted) | `.claude/specs/{slug}/spec.md` |
 
 On demand, regardless of preset: `contract-discovery` when a boundary is crossed, `release-contract` for client↔backend releases, higher tiers (team/enterprise) when a trigger demands them, `criteria-test-map` for auth/guest/payment/persistence/deletion/privacy. A `-name` in `.spec` blocks that.
 
@@ -72,8 +81,10 @@ On demand, regardless of preset: `contract-discovery` when a boundary is crossed
 | `ticket-interpretation` | Replaces core `## Intent`: Purpose and authority + Ticket interpretation (Accepted/Proposed/Open); ticket re-read before approval and PR. On in `operator-reviewed` |
 | `changed-things` | Replaces `Callers:` / `Real usage:`: Changed things table with contract change, used-by count and evidence, plus Precedent per option. On in `operator-reviewed` |
 | `completion-conditions` | Replaces `Done when` / As-built delta: `## Completion conditions`, per-AC met / not met, `## What was not done`. On in `operator-reviewed` |
+| `agon-tasks` | Goal/conquer specs, effective agon on: advisory `tasks.md` beside the spec, each task with `ACs:` / `writes:` / `reads:` / `after:`, `[P]` groups only without read/write overlap or shared files; `scripts/tasks-check.mjs <spec> <tasks>` validates it |
+| `spec-view` | `/spec view [spec]`, and automatic at approval and converge for specs over 150 lines: `scripts/spec-view.mjs` writes an offline `spec.html` beside the spec; an optional agent-written `view-summary.md` (hash line + 4 slots) shows as "AI summary — not the spec", IN SYNC / STALE / MISSING. Local only; `-spec-view` opts out |
 | `contested-decision-scan` | Experimental, off by default. Before drafting: finds choices with two defensible readings, turns each reading's breakage into a test, settles only on consumer evidence, else ships the less restrictive reading |
-| `depth-light` / `tier-1..4` | Depth: Surgical (≤ ~60 lines) or Full (≤ ~300, then split) |
+| `depth-light` / `tier-1-surgical` / `tier-2-behavioral` / `tier-3-investigation` / `tier-4-migration` | Depth: Surgical (≤ ~60 lines) or Full (≤ ~300, then split) |
 | `success-metrics`, `user-stories`, `agon-oracle`, `jira-ticket`, `issue-link` | See `skill/SKILL.md` |
 
 ## Machine config
@@ -221,7 +232,7 @@ Covered paths come from `## Changes`, else `Covers:`, else the Blast Radius sect
 ## Add an addon
 
 1. Create `skill/addons/<name>.md`, under 200 lines, with: title + hook (which core step), `## When to use`, `## What it adds to the spec`, required sections/patterns, `## Anti-patterns`.
-2. Add a row to the Addons table in `skill/SKILL.md`.
+2. Add a row to the Addons table in `skill/SKILL.md` and to the Add-ons table above; `skill/scripts/test-addon-index.sh` fails CI when the addon files, both tables and the preset `addons:` lists disagree.
 3. Optionally add it to a preset's `addons:` frontmatter, with scope notes in that preset's body.
 4. Keep examples neutral — no employer, product, or customer names.
 
