@@ -1,6 +1,6 @@
 ---
 name: operator-reviewed
-addons: depth-light, refine, drift-guard, criteria-test-map, visual-grid, ticket-interpretation, changed-things, completion-conditions
+addons: depth-light, refine, drift-guard, criteria-test-map, visual-grid, ticket-interpretation, changed-things, completion-conditions, spec-view
 agon: ask
 specs.path: .claude/specs/{slug}/spec.md
 branch.pattern: {type}/{slug}

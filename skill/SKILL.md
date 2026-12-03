@@ -1,7 +1,7 @@
 ---
 name: spec
 description: Use when requirements are unclear, a change spans >3 files or multiple sessions, a cross-boundary contract is involved, the change touches auth/payment/deletion/privacy, destructive file or process operations, or untrusted input reaching an AI, or the work will feed an agon goal/conquer launch — produces a claim-tagged, refined spec before building; or `/spec init` to set up a repo
-argument-hint: "[feature or change description] | init [--machine]"
+argument-hint: "[feature or change description] | init [--machine] | view [path]"
 ---
 
 Define WHAT before HOW. This file only routes: resolve config → load `core.md` + preset + the addons whose hooks fire → run. Plain markdown; any agent follows the same steps.
@@ -9,6 +9,10 @@ Define WHAT before HOW. This file only routes: resolve config → load `core.md`
 ## `/spec init`
 
 Argument `init` or `init --machine` → follow `init.md` and stop. Do not write a spec.
+
+## `/spec view`
+
+Argument `view` or `view [path]` → resolve config (Step 0), follow `addons/spec-view.md` and stop. Do not write or change a spec.
 
 ## Step 0 — Resolve config
 
@@ -95,7 +99,7 @@ Plain `key: value`, one per line, lists comma-separated, `#` starts a comment.
 - Enabled addons = preset defaults ± `.spec`. Enabled is the **allowed set**, not the load set.
 - **Depth:** load only the ONE depth addon core step 2 selects (`depth-light` or a single `tier-*`). Selected tier not enabled → load it on demand (team/enterprise; personal stays on `depth-light`).
 - **Other addons:** load each only when its core hook fires. Missing file → warn, continue.
-- `agon-oracle` loads only with effective agon `on`.
+- `agon-oracle` and `agon-tasks` load only with effective agon `on`.
 - On demand, even when not enabled (blocked only by an explicit `-name` in `.spec`): `contract-discovery` when a boundary is crossed; `release-contract` for client↔backend releases; `refine` at core step 8; `criteria-test-map` when core step 2 forces it.
 - An addon line `Replaces core <rule>` wins over that core rule while the addon is loaded; the policy constitution, then the preset constitution, still win over both.
 - Every addon loaded after the Spec line, enabled or not, is announced `+<name> (on demand)` before its hook runs.
@@ -124,6 +128,8 @@ Follow `core.md` step by step. Addons plug in where `core.md` names their hook.
 | `refine` | 1 (resume), 8, release | Spec-check, contract compare both sides, re-verify claims, tricky-input/caller/real-usage check + blind spots → ACs, critique by risk, max 2 rounds, `## Refine` block with step coverage; re-fetches stale research |
 | `drift-guard` | 1, 4, 9 | `Verified at` (git sha, or dir-hash for non-git targets) + `## Changes` as anchor, STALE detection, supersede/living; `scripts/spec-check.sh`, optional pre-commit hook |
 | `agon-oracle` | 8 | Oracle fixtures for `agon goal`/`conquer`, holdouts, promotion rule |
+| `agon-tasks` | 8 | Advisory `tasks.md` sidecar for `agon goal`/`conquer` specs: AC-linked tasks, `[P]` groups, checked by `scripts/tasks-check.mjs` |
+| `spec-view` | 8, 9, view | Offline `spec.html` beside the spec (`scripts/spec-view.mjs`), automatic above 150 lines; optional `view-summary.md` AI summary flagged IN SYNC / STALE / MISSING |
 | `e2e-sweep` | 9, release, on demand | Live personas × features sweep + visual audit before release/overnight; `Device check:` ACs become rows (`scripts/e2e-matrix.sh`); project file `e2e.md` |
 | `visual-grid` | 4, 9 | One low-RAM screenshot grid (desktop + mobile × light + dark) per UI change (`scripts/shotgrid.mjs`); hard gate replacing `Device check:` for UI ACs; used by `operator-reviewed` |
 | `ticket-interpretation` | 1, 4, 8 | Purpose and authority + Ticket interpretation (Accepted/Proposed/Open) replace `## Intent`; ticket re-read before approval and PR; used by `operator-reviewed` |

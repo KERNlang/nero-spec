@@ -10,6 +10,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Every addon loaded after the Spec line is announced `+<name> (on demand)`; the Spec line lists only loaded addons.
 - Non-git targets: the target directory plays the git root for `.spec` and `default_paths`; the `default_paths` example gains a dotfile root.
 - Refine: the mutation probe runs in parallel with the step e critic instead of before it, and round 2 is skipped when round 1 only added Tricky inputs or citations.
+- Core step 1: a bounded clarify round (one batch before drafting, at most 5 questions, each with options and a recommended default) replaces "ask until unambiguous"; answers are written back as `Confirmed: <owner> YYYY-MM-DD`, unanswered product decisions stay `OPEN`.
+- Core step 4: a deliberately broken core, preset or repo gate is recorded in `## Exceptions`; refine step e challenges every row and treats an unrecorded break as HIGH. Policy constitution rules cannot be excepted.
+- Presets: `spec-view` is on in all four; `agon-tasks` is on in personal and team.
 
 ### Fixed
 
@@ -19,6 +22,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Addon `spec-view` and `/spec view [spec]`: `scripts/spec-view.mjs` turns one spec into an offline, self-contained `spec.html` (automatic at approval and converge above 150 lines), with an optional agent-written `view-summary.md` shown as "AI summary — not the spec" and flagged IN SYNC / STALE / MISSING.
+- Addon `agon-tasks`: an advisory `tasks.md` sidecar for goal/conquer specs, validated by `scripts/tasks-check.mjs` (AC coverage, writes inside `## Changes`, `after:` cycles, `[P]` read/write overlap and shared files).
+- `test-addon-index.sh`: CI fails when the addon files, the `SKILL.md` and `docs/REFERENCE.md` addon tables, and the preset `addons:` lists disagree.
 - Opt-in preset `operator-reviewed`: one human owns every decision and reviews each slice. Overrides Tricky inputs, the length budget and the OPEN cap while active; the critic stays mandatory and the operator review comes on top; the other overrides ship as addons.
 - Company policy module: one `.md` file (in the repo via `.spec` `policy:`, or on one machine via `policy_paths`) holds a company's formats, required headers and sections, denied words, addon rules, AI ceilings and repo skills per step; `.spec` can only tighten it. `spec-check.sh` reports `POLICY-*` findings and checks PR titles (`--pr-title`); `/spec init` step 2e detects existing lint rules and repo skills (`scripts/list-skills.sh`) and writes the file.
 - Addons `ticket-interpretation` (replaces Intent), `changed-things` (replaces Callers / Real usage) and `completion-conditions` (replaces Done when / As-built delta); each states the core rule it replaces. `visual-grid` now replaces the per-AC `Device check:` for UI ACs.

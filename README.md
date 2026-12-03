@@ -48,7 +48,10 @@ Then, in your agent:
 ```
 /spec add rate limiting to the login endpoint
 /spec init             # optional: set a preset and addons for this repo
+/spec view             # optional: render a finished spec as an offline spec.html
 ```
+
+Big specs (over 150 lines) also get `spec.html` beside them at approval and at the end: status, open decisions, outline, acceptance criteria and changed files on one local page. The spec stays the source of truth.
 
 ## Building blocks
 

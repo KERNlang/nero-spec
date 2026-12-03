@@ -1,6 +1,6 @@
 ---
 name: enterprise
-addons: jira-ticket, tier-1-surgical, tier-2-behavioral, tier-3-investigation, tier-4-migration, refine, drift-guard, contract-discovery, success-metrics, criteria-test-map, user-stories, e2e-sweep
+addons: jira-ticket, tier-1-surgical, tier-2-behavioral, tier-3-investigation, tier-4-migration, refine, drift-guard, contract-discovery, success-metrics, criteria-test-map, user-stories, e2e-sweep, spec-view
 agon: ask
 agon_engines:
 specs.path: .agents/specs/{TICKET}-{slug}/spec.md
@@ -21,7 +21,7 @@ Company work driven by a tracker. Every spec belongs to a ticket; the company's 
 - `user-stories` — tier 4 only.
 - `refine` — always; its critique (step e) follows the company's `agon` setting: `ask`/`off` → fresh-context subagent in the approved runtime.
 - `drift-guard` — on; record mode unless the team keeps living specs.
-- `agon-oracle` — not a default; add only when `agon` is `full` or `restricted`.
+- `agon-oracle`, `agon-tasks` — not defaults; add only when `agon` is `full` or `restricted`.
 - `e2e-sweep` — on at release/go-live for repos with a UI or public API; workers run in the approved runtime only; test data and sandbox payments per the company's rules.
 
 ## Header and extra sections

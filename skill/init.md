@@ -103,8 +103,8 @@ Scrub every copied file:
 - Remove every reference to the machine file and to any path under the user's home (`~/...`). When the chosen preset is enterprise, remove references to the personal/team presets.
 - Machine `rules` / `oracle_rules` / `mutation` references → "the rules of record in SKILL.md" / the team's oracle rules / the mutation rung the team chose. Never copy the content of the user's own rules files into a company repo.
 - Built-in defaults in `core.md` stay unless the team names its own rules.
-- `agon: off` → do not copy `agon-oracle`; in `core.md` keep only the `off` bullet under Challenge; in `criteria-test-map` drop the `agon` rung.
-- `agon: restricted` or `full` → keep `agon-oracle`; enterprise oracle rules unknown → enterprise ADAPT checklist.
+- `agon: off` → do not copy `agon-oracle` or `agon-tasks`; in `core.md` keep only the `off` bullet under Challenge; in `criteria-test-map` drop the `agon` rung.
+- `agon: restricted` or `full` → keep `agon-oracle` and `agon-tasks`; enterprise oracle rules unknown → enterprise ADAPT checklist.
 - Prove home and machine references are gone: `grep -rnE '~/|[Mm]achine' <location>` → 0 hits. For enterprise, also check `grep -rn 'presets/' <location>` → 0 hits. Show the commands and results.
 
 Write a minimal `<git root>/.spec` with `preset: <chosen preset>`, `mode: vendored`, and the chosen `specs.path`. Add only other keys needed for this repo, including `agon` and `agon_engines` if set. Keep the same values in the vendored router's human instructions; `.spec` is the machine-readable source for scripts. A custom `specs.path` must be tested with `spec-check.sh --strict`, the strict pre-commit hook on a staged spec, and `e2e-matrix.sh` when copied.

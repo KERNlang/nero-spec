@@ -16,7 +16,9 @@ Built-in defaults (no `rules` file):
 
 - Hook: `jira-ticket` / `issue-link` run first (key, link, branch); resuming an existing spec → `refine` steps a + c, then `drift-guard`.
 - `stack` profile present → read it first: Edges give the `Callers:` greps, Traps become Tricky inputs, Gate becomes the `Done when` command. Missing → derive the same from manifests in one pass; suggest `/spec init`.
-- Rich context (ticket, docs, PR links) → organize it, list the gaps. Brief or verbal → ask until unambiguous.
+- Rich context (ticket, docs, PR links) → organize it, list the gaps.
+- **Clarify round** — one batch before drafting, 0–5 questions, only what the repo, ticket and stack profile cannot answer, only on scope, contract, ACs, safety or feasibility. The Intent confirmation rides in the same batch. Each question: options + a recommended default. No second round; follow-ups go through `refine` f.
+- Answers go into the affected section as `Confirmed: <owner> YYYY-MM-DD`: it settles a decision, never makes a fact `VERIFIED`; an answer that reverses a claim → Corrections Log row. Unanswered product, scope or safety decisions stay `OPEN` (cap, § 8 confidence cap and the Intent rule apply); only unanswered technical defaults become `ASSUMED: <choice>, because <why>`.
 - **User-facing change** (UI, notifications, emails, sharing or permission semantics) → before writing, restate the concrete reading: which object and scope, where on screen, per what (user, item, session). The user confirms once; record it in `## Intent`. Skip for backend-only work and exact-value style fixes.
 - **Skip the spec** when the fix is obvious, single-file and no escalation trigger fires → read, fix, gate. Say so in one line.
 
@@ -101,7 +103,9 @@ History: `git log --oneline -i --grep=fix -- <Changes paths>` → fixes that bec
 - **Preserved behaviour** — "keep as is", verbatim port or byte-identical output is ASSUMED-correct, not VERIFIED: list the odd inputs the preserved code sees (forks, empty graphs, reentry) as Tricky inputs of the AC that preserves it.
 - **Real usage** — every ambiguity or decision gets one `Real usage:` line: how existing callers, tests, docs or well-known downstream libraries actually use the API. Any requirement that narrows accepted input, forbids a call sequence, or picks the stricter of two accessors needs this evidence — including known external dependents, not just in-repo callers; without it the decision stays OPEN. Noticing two meanings and picking one is a decision.
 - **Corrections Log** — every wrong claim and its correction, whenever discovery took more than a few minutes.
-- No task or parallel-work breakdown. Execution fan-out belongs to the runtime.
+- **Exceptions** — only when a core, preset-constitution or repo gate is deliberately broken: `## Exceptions` with `| Rule / gate | Where | Why + simpler alternative rejected | Risk / mitigation | Confirmed: owner date |`, one row per break. Policy constitution rules cannot be excepted: comply or stop.
+- `refine` e challenges every Exceptions row and hunts breaks without one; an unrecorded break is HIGH.
+- No task or parallel-work breakdown in the spec. Execution fan-out belongs to the runtime; the only exception is the advisory `agon-tasks` sidecar.
 
 ## 5. Claim tags — evidence binding
 
@@ -130,20 +134,21 @@ History: `git log --oneline -i --grep=fix -- <Changes paths>` → fixes that bec
 - Hook: `refine` — mechanical check, contract compare, re-verify, blind spots, critique by risk, decision push, `## Refine` block. It is the pre-build challenge the rules of record require; report the plan delta and re-score.
 - **Any OPEN on the recommended option caps confidence below 0.90.** Product-decision OPENs → the human. Technical unknowns → the normal ladder.
 - Repo `agon` setting (only when effective agon is on; otherwise `off`): `full` → Agon per the rules of record; `restricted` → only `agon_engines`, passed explicitly, report any shortfall, never silently shrink; `off` → no external AI (self-audit + fresh-context subagent + the preset's human review); `ask` → ask once, record in `.spec`, `off` until answered.
-- Hook: `agon-oracle` when the spec feeds `agon goal` / `conquer`.
+- Hook: `agon-oracle` and `agon-tasks` when the spec feeds `agon goal` / `conquer`.
 - **No spec is approved unreviewed.** The `## Refine` block must name its critic (step e) at every depth; no critic → Status stays SPEC.
 - **Approval** before building; refine must pass (0 unresolved HIGH). Flag critical ASSUMED claims: "These need verification before implementation: [...]".
 - At approval emit one **Done when** line (≤ 4000 chars), usable by `/goal`, a Stop hook, or a human:
   ```
   Done when: `<gate command>` passes; AC-1..AC-n each PASS with named test; no files changed outside Changes.
   ```
+- Hook: `spec-view` — `spec.html` beside the spec (automatic above 150 lines).
 
 ## 9. Converge (after build and review)
 
 Checklist, not a review.
 
 - Always re-run the commands behind load-bearing VERIFIED claims (all repos); changed results → Corrections Log. Release or go-live → `refine` a + b + c first.
-- Hooks: `criteria-test-map` "Prove the tests"; `drift-guard` AC-link check; `e2e-sweep` device-check rows (UI specs).
+- Hooks: `criteria-test-map` "Prove the tests"; `drift-guard` AC-link check; `e2e-sweep` device-check rows (UI specs); `spec-view` re-renders with the AC states.
 - Each AC → `PASS` (test name + load-bearing output line), `GAP` (what is missing), or moved to Out of Scope with a reason. Device-check ACs PASS only with the screenshot/recording. With `## Intent`, DONE also needs the human `Picked` confirmation.
 - `git diff --name-only <Verified at>..HEAD` (each repo) vs Changes → list files outside it. dir-hash anchor → re-run `--dir-hash`, record the new value at DONE; files outside Changes cannot be diffed without git, so list the files you edited.
 - Add `## As-built delta`: what differs from the spec and why.

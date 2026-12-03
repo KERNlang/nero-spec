@@ -1,6 +1,6 @@
 ---
 name: personal
-addons: depth-light, refine, drift-guard, criteria-test-map, agon-oracle
+addons: depth-light, refine, drift-guard, criteria-test-map, agon-oracle, agon-tasks, spec-view
 agon: full
 specs.path: .claude/specs/{slug}/spec.md
 branch.pattern: {type}/{slug}
@@ -31,7 +31,7 @@ Solo projects. No ticket — the slug is the identity.
 
 - Rules of record: machine `rules` file (core.md defaults when unset).
 - Effective agon on → Agon is the multi-AI runtime for challenge and review; off → core.md fallback.
-- Feeds `agon goal` / `conquer` → `agon-oracle` (+ machine `oracle_rules`).
+- Feeds `agon goal` / `conquer` → `agon-oracle` (+ machine `oracle_rules`), `agon-tasks` sidecar.
 - Commits: granular, never amend without asking, native `git` only. Default attribution of the running agent unless the rules of record prescribe a signature.
 - Branch suggestions use `branch.pattern`; never rename an existing branch unasked.
 - One push per finished feature; never push main/master without explicit confirmation.

@@ -99,6 +99,16 @@ spec cite-ok <<'EOF'
 - Steady `src/steady.ts:2-4` VERIFIED
 - Unverified `src/gone.ts:3` ASSUMED
 EOF
+spec exceptions-ok <<'EOF'
+# Exceptions section
+**Status:** SPEC
+**Date:** 2026-01-10
+
+## Exceptions
+| Rule / gate | Where | Why + simpler alternative rejected | Risk / mitigation | Confirmed: owner date |
+|---|---|---|---|---|
+| core § 6 length budget | whole spec | split into phases rejected: one atomic release | harder review; `src/steady.ts:2` VERIFIED | Confirmed: owner 2026-01-10 |
+EOF
 spec status-open <<'EOF'
 # Done but open
 **Status:** DONE
@@ -288,6 +298,7 @@ has DEAD-CITE ".claude/specs/cite-dead/spec.md: \`src/gone.ts\` existed at"
 has DEAD-CITE ".claude/specs/cite-dead/spec.md: \`src/b.ts:40\` line 40 beyond EOF (3 lines)"
 has STALE-CITE ".claude/specs/cite-moved/spec.md: 0 changed + 1 moved"
 hasnt "[A-Z-]*" ".claude/specs/cite-ok/"
+hasnt "[A-Z-]*" ".claude/specs/exceptions-ok/"
 has STATUS-OPEN ".claude/specs/status-open/spec.md: Status 'DONE' but 1 unchecked"
 hasnt STATUS-OPEN ".claude/specs/status-closed/"
 has STATUS-SHIPPED ".claude/specs/shipped-yes/spec.md: 4/4 covered paths"
