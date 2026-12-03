@@ -44,7 +44,11 @@ function expandBraces(p) {
 }
 
 function normPath(p) {
-  return p.trim().replace(/^\.\//, '').replace(/\/+$/, '');
+  const t = p.trim();
+  const m = t.match(/^([A-Za-z0-9_.-]+):(?!\/\/)(.*)$/);
+  const rest = m ? m[2] : t;
+  const n = rest.replace(/^\.\//, '').replace(/\/+$/, '');
+  return (m ? `${m[1]}:` : '') + (n === '' && rest !== '' ? rest : n);
 }
 
 function repoPath(p) {

@@ -40,7 +40,7 @@ spec_fx=spec-paths.md
 run "Changes forms: subheading, bold, mixed and unticked paths, braces, repo:path, globstar" paths-valid.md 0 "tasks-check: ok (1 tasks, 1 ACs)"
 run "path named only in a Changes description" paths-desc.md 1 "WRITE-OUTSIDE-CHANGES T1: docs/other.md" "tasks-check: 1 failure(s)"
 run "globstar does not match a name suffix" paths-globstar.md 1 "WRITE-OUTSIDE-CHANGES T1: lib/xutil.ts" "tasks-check: 1 failure(s)"
-run "absolute and dot-component paths" paths-bad.md 1 "BAD-PATH T1: src/../../outside.ts" "BAD-PATH T1: /etc/passwd" "BAD-PATH T1: src/./a.ts" "tasks-check: 3 failure(s)"
+run "absolute and dot-component paths" paths-bad.md 1 "BAD-PATH T1: src/../../outside.ts" "BAD-PATH T1: /etc/passwd" "BAD-PATH T1: src/./a.ts" "BAD-PATH T2: /" "BAD-PATH T2: ./" "BAD-PATH T2: api:/" "tasks-check: 6 failure(s)"
 run "[P] shared dirs without trailing slash and repo:path" p-shared-dirs.md 1 "P-SHARED T1: [P] task writes shared file db/migrations" "P-SHARED T2: [P] task writes shared file dist" "P-SHARED T3: [P] task writes shared file out/generated" "P-SHARED T4: [P] task writes shared file api:migrations/001.sql" "tasks-check: 4 failure(s)"
 run "[P] glob against glob" p-glob-glob.md 1 "P-CONFLICT T1 and T2 both write src/a* / src/*.ts" "P-CONFLICT T4 writes src/x/**, which T5 reads" "tasks-check: 2 failure(s)"
 run "task without an AC" no-ac.md 1 "NO-AC T1" "tasks-check: 1 failure(s)"
