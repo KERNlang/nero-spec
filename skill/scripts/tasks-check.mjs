@@ -11,9 +11,9 @@ const SHARED = [
   /(^|\/)mod\.rs$/,
   /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|Gemfile\.lock|composer\.lock|go\.sum|flake\.lock)$/,
   /(^|\/)[^/]*\.lock$/,
-  /(^|\/)(migrations?|migrate)\//,
-  /(^|\/)alembic\/versions\//,
-  /(^|\/)(generated|__generated__|dist)\//,
+  /(^|\/)(migrations?|migrate)(\/|$)/,
+  /(^|\/)alembic\/versions(\/|$)/,
+  /(^|\/)(generated|__generated__|dist)(\/|$)/,
   /\.(gen|generated)\.[^/]+$/,
 ];
 
@@ -47,14 +47,54 @@ function normPath(p) {
   return p.trim().replace(/^\.\//, '').replace(/\/+$/, '');
 }
 
+function repoPath(p) {
+  const m = p.match(/^([A-Za-z0-9_.-]+):(?!\/\/)(.*)$/);
+  return m ? m[2] : p;
+}
+
+function isBadPath(p) {
+  const rest = repoPath(p);
+  return /^[/\\~]/.test(rest) || rest.split(/[/\\]/).some((seg) => seg === '.' || seg === '..');
+}
+
+function splitTop(value) {
+  const items = [];
+  let cur = '';
+  let depth = 0;
+  let tick = false;
+  for (const c of value) {
+    if (c === '`') tick = !tick;
+    else if (!tick && c === '{') depth++;
+    else if (!tick && c === '}') depth = Math.max(0, depth - 1);
+    if (c === ',' && !tick && depth === 0) {
+      items.push(cur);
+      cur = '';
+    } else cur += c;
+  }
+  items.push(cur);
+  return items;
+}
+
+function pathItems(value, pathLikeOnly) {
+  return splitTop(value).flatMap((item) => {
+    const ticked = [...item.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim());
+    if (ticked.length) return ticked;
+    const word = item.trim().split(/\s+/)[0].replace(/[.;:)]+$/, '');
+    if (NONE.has(word.toLowerCase())) return [];
+    return !pathLikeOnly || /[/.*?{]/.test(word) ? [word] : [];
+  }).flatMap(expandBraces).map(normPath).filter((s) => s !== '');
+}
+
 function globToRegex(glob) {
   let re = '';
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
     if (c === '*' && glob[i + 1] === '*') {
-      re += '.*';
       i++;
-      if (glob[i + 1] === '/') i++;
+      if (glob[i + 1] === '/') {
+        re += '(?:.*/)?';
+        i++;
+      } else re += '.*';
     } else if (c === '*') re += '[^/]*';
     else if (c === '?') re += '[^/]';
     else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
@@ -69,7 +109,14 @@ function covers(pattern, path) {
   return isGlob(pattern) && globToRegex(pattern).test(path);
 }
 
+const staticPrefix = (p) => p.slice(0, p.search(/[*?]/));
+
 function overlaps(a, b) {
+  if (isGlob(a) && isGlob(b)) {
+    const pa = staticPrefix(a);
+    const pb = staticPrefix(b);
+    return pa.startsWith(pb) || pb.startsWith(pa);
+  }
   return covers(a, b) || covers(b, a);
 }
 
@@ -79,23 +126,21 @@ function parseSpec(path) {
   const changes = [];
   let inChanges = false;
   for (const line of lines) {
-    if (/^#{1,6}\s/.test(line)) inChanges = /^##\s+(\d+\.\s*)?Changes\b/i.test(line);
+    if (/^#{1,2}\s/.test(line)) inChanges = /^##\s+(\d+\.\s*)?Changes\b/i.test(line);
     const ac = line.match(/^\s*[-*]\s+\[[ xX]\]\s+(.*)$/);
     if (ac) {
       const id = ac[1].match(AC_ID);
       if (id) acs.add(`AC-${id[1]}`);
     }
-    if (inChanges && /^\s*(?:[-*]\s+)?(ADDED|MODIFIED|REMOVED):/.test(line)) {
-      for (const m of line.matchAll(/`([^`]+)`/g)) changes.push(...expandBraces(m[1]).map(normPath));
-    }
+    const change = inChanges && line.match(/^\s*(?:[-*]\s+)?(?:\*\*)?(?:ADDED|MODIFIED|REMOVED)(?::\*\*|\*\*:|:)(.*)$/);
+    if (change) changes.push(...pathItems(change[1].split(/\s[—–-]{1,2}\s/)[0], true));
   }
   return { acs, changes };
 }
 
 function splitList(value, paths) {
-  const ticked = [...value.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-  const items = paths && ticked.length ? ticked.flatMap(expandBraces) : value.replace(/`/g, '').split(',');
-  return items.map((s) => s.trim()).filter((s) => !NONE.has(s.toLowerCase())).map((s) => (paths ? normPath(s) : s));
+  if (paths) return pathItems(value, false);
+  return value.replace(/`/g, '').split(',').map((s) => s.trim()).filter((s) => !NONE.has(s.toLowerCase()));
 }
 
 function parseTasks(path) {
@@ -165,6 +210,14 @@ function check(specPath, tasksPath) {
     if (byId.has(t.id)) fail('DUP-TASK', `${t.id} defined twice`);
     else byId.set(t.id, t);
     for (const f of FIELDS) if (!t.fields[f]) fail('FIELD-MISSING', `${t.id}: no ${f}: line`);
+    if (t.fields.ACs && !t.fields.ACs.length) fail('NO-AC', `${t.id}: cites no AC`);
+    for (const f of ['writes', 'reads']) {
+      t.fields[f] = (t.fields[f] || []).filter((path) => {
+        if (!isBadPath(path)) return true;
+        fail('BAD-PATH', `${t.id}: ${path} is absolute or has a . or .. component`);
+        return false;
+      });
+    }
   }
 
   const covered = new Set();
@@ -186,7 +239,7 @@ function check(specPath, tasksPath) {
   for (const t of byId.values()) {
     if (!t.p) continue;
     for (const w of t.fields.writes || []) {
-      if (SHARED.some((re) => re.test(w))) fail('P-SHARED', `${t.id}: [P] task writes shared file ${w}`);
+      if (SHARED.some((re) => re.test(repoPath(w)))) fail('P-SHARED', `${t.id}: [P] task writes shared file ${w}`);
     }
   }
   for (const group of parallelGroups(tasks)) {

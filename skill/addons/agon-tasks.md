@@ -36,15 +36,15 @@ after: T1
 ```
 
 - One `## T<n>` heading per task, ids unique. Every task has all four fields; an empty one is `none`.
-- `ACs:` — the spec AC ids it delivers (`AC-1, AC-2`, no ranges). Every spec AC has at least one task.
-- `writes:` / `reads:` — backticked paths or globs. Every write lies inside `## Changes` (same path, a directory prefix, or a glob that covers it).
+- `ACs:` — the spec AC ids it delivers (`AC-1, AC-2`, no ranges); never `none`. Every spec AC has at least one task.
+- `writes:` / `reads:` — repo-relative paths or globs (`repo:path` for other repos), backticked; never absolute, never `.` or `..` components. Every write lies inside `## Changes` (same path, a directory prefix, or a glob that covers it).
 - `after:` — task ids that must finish first. No missing ids, no cycles (a task after itself is a cycle).
 - Order is sequential by default: a task without `[P]` runs alone, in file order.
 
 ## Parallel groups
 
 - `[P]` after the task id; consecutive `[P]` tasks form one group. A group of one is legal.
-- Legal only when no task's `writes:` overlaps another group member's `writes:` or `reads:` (same path, directory prefix or glob), and no member is `after:` another member.
+- Legal only when no task's `writes:` overlaps another group member's `writes:` or `reads:` (same path, directory prefix or glob; two globs overlap when one's literal prefix starts the other's), and no member is `after:` another member.
 - **Never `[P]`**: a task writing a shared index or barrel file (`index.*`, `__init__.py`, `mod.rs`), a lockfile, a migration, or a generated output (`generated/`, `dist/`, `*.gen.*`, `*.generated.*`).
 - A type file written by one task and read by its consumer → sequential (`after:`), not `[P]`.
 - Two tasks appending to the same file (a table row in `SKILL.md`) → sequential.
@@ -55,7 +55,7 @@ after: T1
 node <skill dir>/scripts/tasks-check.mjs <spec.md> <tasks.md>
 ```
 
-Exit 0 = valid; exit 1 names each failure (`AC-UNCOVERED`, `AC-UNKNOWN`, `WRITE-OUTSIDE-CHANGES`, `AFTER-MISSING`, `AFTER-CYCLE`, `P-CONFLICT`, `P-SHARED`, `FIELD-MISSING`, `DUP-TASK`, `NO-TASKS`); exit 2 = usage or unreadable file. Fix `tasks.md`, or the spec when the failure shows a real gap, and re-run until 0 before launch.
+Exit 0 = valid; exit 1 names each failure (`AC-UNCOVERED`, `AC-UNKNOWN`, `NO-AC`, `BAD-PATH`, `WRITE-OUTSIDE-CHANGES`, `AFTER-MISSING`, `AFTER-CYCLE`, `P-CONFLICT`, `P-SHARED`, `FIELD-MISSING`, `DUP-TASK`, `NO-TASKS`); exit 2 = usage or unreadable file. Fix `tasks.md`, or the spec when the failure shows a real gap, and re-run until 0 before launch.
 
 ## Rules
 

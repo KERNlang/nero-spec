@@ -7,6 +7,7 @@ repo="$(cd "$here/../.." && pwd)"
 
 table_names() {
   awk -v heading="$2" '
+    { sub(/\r$/, "") }
     /^[[:space:]]*(```|~~~)/ { fence = !fence; next }
     fence { next }
     /^## / { in_sec = ($0 == heading); next }
@@ -24,6 +25,7 @@ table_names() {
 
 preset_names() {
   awk '
+    { sub(/\r$/, "") }
     NR == 1 && $0 == "---" { fm = 1; next }
     fm && $0 == "---" { exit }
     fm && /^addons:/ {
@@ -103,6 +105,14 @@ expect "addon file without rows" 1 "NOT-IN-TABLE docs/REFERENCE.md: ghost"
 
 fresh; edit "$work/t/docs/REFERENCE.md" '/^| `refine` |/d'
 expect "row missing from REFERENCE.md" 1 "NOT-IN-TABLE docs/REFERENCE.md: refine"
+
+fresh
+for f in "$work/t/skill/SKILL.md" "$work/t/docs/REFERENCE.md" "$work/t/skill/presets/personal.md"; do
+  awk '{ printf "%s\r\n", $0 }' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+done
+expect "CRLF tables and preset frontmatter" 0
+edit "$work/t/skill/presets/personal.md" '3s/refine/refnie/'
+expect "preset typo in a CRLF preset" 1 "NO-ADDON-FILE skill/presets/personal.md: refnie"
 
 [ "$fail" -eq 0 ] && echo "PASS test-addon-index"
 exit "$fail"
